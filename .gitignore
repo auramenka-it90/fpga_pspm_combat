@@ -1,0 +1,90 @@
+# ============================================
+# Sources and project files ARE tracked:
+#   src/, tb/, *.adf, *.wsp, *.order, *.cfg,
+#   *.set, *.dat, *.ucf
+# Everything below is tool-generated output.
+# ============================================
+
+# Old repository data (kept as local backup only)
+.git_history_backup/
+
+# ---------- Aldec Active-HDL generated ----------
+compile/
+log/
+dataset/
+pspm/
+pspm_timing/
+work/
+transcript
+vsimsa.cfg
+*.mgf
+*.lib
+*.rlb
+*.rep
+*.epr
+*.erf
+*.asdb
+*.awc
+*.opt
+*.ini~
+*.bak
+*~
+
+# ---------- Xilinx ISE 14.x (Spartan 6) generated ----------
+xst/
+_xmsgs/
+iseconfig/
+xlnx_auto_0_xdb/
+isim/
+synthesis/
+ngdbuild/
+par/
+bitgen/
+
+# Synthesis / implementation reports and databases
+*.syr
+*.srp
+*.xrpt
+*.cmd_log
+*.bgn
+*.drc
+*.html
+*.xwbt
+*.lso
+*.ngd
+*.ngm
+*.bld
+*.ncd
+*.map
+*.mrp
+*.pcf
+*.par
+*.ptx
+*.pad
+*.xpi
+*.twr
+*.twx
+*.unroutes
+*.stx
+*.ngc
+*.ngr
+*.ngc
+*.dfml
+*.htm
+*.lst
+*.ini
+*.cdc
+*.prj
+*.xreport
+*.xrpt
+
+# ---------- Bitstream / firmware images (delivered separately) ----------
+*.bit
+*.bin
+*.mcs
+
+# ---------- implement/: keep ONLY constraints ----------
+implement/**
+!implement/**/
+!implement/**/*.ucf
+!implement/**/*.ut
