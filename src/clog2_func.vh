@@ -4,7 +4,7 @@
 // Single shared implementation of the compile-time bit-width calculator.
 // Include this INSIDE a module body. Returns the number of bits needed to
 // represent the value 'depth' (f_clog2(0) = 0, f_clog2(1) = 1, f_clog2(99999) = 17).
-// Referenced by: system_clk_rst.v, debounce_filter.v
+// Referenced by: system_clk_rst.v, debounce_filter.v, bist_generator.v
 // All comments in pure ASCII English.
 // =============================================================================
 

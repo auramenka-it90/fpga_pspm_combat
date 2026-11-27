@@ -1,6 +1,6 @@
--g Binary:No
+-g Binary:Yes
 -g IEEE1532:No
--g DebugBitstream:No
+-g Compress
 -g CRC:Enable
 -g Reset_on_err:No
 -g Security:None

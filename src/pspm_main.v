@@ -28,7 +28,7 @@ module pspm_main (
     input  wire                         clk_60mHz,       // P55 (60 MHz osc D2)
 
     // --- External Flash Lockout Line (Hardware protection for shared SPI) ---
-    output wire                         w25q128_nss,     // P38 (Flash CSO_B)
+    output wire                         w25q128_nss,     // P38 (Flash CSO_B) - STM32 side: INPUT
 
     // =========================================================================
     // SHARED SPI BUS (STM32 <-> FPGA)
@@ -146,7 +146,8 @@ module pspm_main (
         .clk          (clk),
         .rst          (rst),
         .gen_uon12    (gen_uon12),
-        .gen_uon23    (gen_uon23)
+        .gen_uon23    (gen_uon23),
+        .gen_uon31    ()                 // Reserved third phase, not wired yet
     );
 
     // =========================================================================
