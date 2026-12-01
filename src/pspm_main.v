@@ -262,8 +262,10 @@ module pspm_main (
     );
 
     // Physical LED mapping (UCF): led[0]=VD35 (green), led[1]=VD36 (yellow),
-    // led[2]=VD37 (red). 1 = on. Mirrors MISC register bits [2:0].
-    assign led = debug_misc_out[2:0];
+    // led[2]=VD37 (red). Board wiring is ACTIVE LOW: the Xilinx pin is the LED
+    // cathode path (VD2..VD4 -> R166..R168 -> +3.3 V), so LOGIC 0 lights the
+    // LED. MISC bits [2:0] keep "1 = on" semantics; polarity inverted here.
+    assign led = ~debug_misc_out[2:0];
 
     // =========================================================================
     // UART / RS-485 HARDWARE MULTIPLEXER (Controlled by debug_misc_out[3])
