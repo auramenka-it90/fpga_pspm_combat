@@ -78,13 +78,14 @@ bitgen/
 *.xreport
 *.xrpt
 
-# ---------- Bitstream / firmware images (delivered separately) ----------
+# ---------- Bitstream / firmware images ----------
+# Binary flash images ARE tracked in implement/**/rev1/ (delivered via git)
 *.bit
-*.bin
 *.mcs
 
-# ---------- implement/: keep ONLY constraints ----------
+# ---------- implement/: keep constraints and binary images ----------
 implement/**
 !implement/**/
 !implement/**/*.ucf
 !implement/**/*.ut
+!implement/**/*.bin
