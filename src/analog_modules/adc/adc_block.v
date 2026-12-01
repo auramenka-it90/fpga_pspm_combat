@@ -93,6 +93,39 @@ module adc_block #(
     // =========================================================================
     // 1. CONTROL REGISTERS & SMART AUTO-CLEAR
     // =========================================================================
+    // Register offsets on the polling bus (6-bit address, see fpga_reg_map.h)
+    localparam P_OFF_CTRL        = 0;
+    localparam P_OFF_STATUS      = 1;
+    // DA21 Elevation 4AC: sample count + 4x 32-bit integrals (low/high words)
+    // AD7367 channel mapping: AC1=A1, AC2=B1, AC3=A2, AC4=B2
+    localparam P_OFF_DA21_CNT    = 2;
+    localparam P_OFF_DA21_AC1_L  = 3;
+    localparam P_OFF_DA21_AC1_H  = 4;
+    localparam P_OFF_DA21_AC2_L  = 5;
+    localparam P_OFF_DA21_AC2_H  = 6;
+    localparam P_OFF_DA21_AC3_L  = 7;
+    localparam P_OFF_DA21_AC3_H  = 8;
+    localparam P_OFF_DA21_AC4_L  = 9;
+    localparam P_OFF_DA21_AC4_H  = 10;
+    // DA22 Azimuth 4AC: sample count + 4x 32-bit integrals (low/high words)
+    // AD7367 channel mapping: AC1=A1, AC2=B1, AC3=A2, AC4=B2
+    localparam P_OFF_DA22_CNT    = 11;
+    localparam P_OFF_DA22_AC1_L  = 12;
+    localparam P_OFF_DA22_AC1_H  = 13;
+    localparam P_OFF_DA22_AC2_L  = 14;
+    localparam P_OFF_DA22_AC2_H  = 15;
+    localparam P_OFF_DA22_AC3_L  = 16;
+    localparam P_OFF_DA22_AC3_H  = 17;
+    localparam P_OFF_DA22_AC4_L  = 18;
+    localparam P_OFF_DA22_AC4_H  = 19;
+    // DA45 Telemetry 4DC + decimation window control
+    // AD7367 channel mapping: DC1=A1, DC2=B1, DC3=A2, DC4=B2
+    localparam P_OFF_DA45_DC1    = 20; // 6'h14
+    localparam P_OFF_DA45_DC2    = 21; // 6'h15
+    localparam P_OFF_DA45_DC3    = 22; // 6'h16
+    localparam P_OFF_DA45_DC4    = 23; // 6'h17
+    localparam P_OFF_DECIMATION  = 24; // 6'h18
+
     reg       reg_irq_en_adc;
     reg [4:0] shift_da45;
 
@@ -104,8 +137,8 @@ module adc_block #(
     wire      err_da21, err_da22, err_da45;
     reg       err_sticky;
 
-    wire wr_ctrl = (cpu_addr == 6'h00) && cpu_wr;
-    wire wr_deci = (cpu_addr == 6'h18) && cpu_wr;
+    wire wr_ctrl = (cpu_addr == P_OFF_CTRL) && cpu_wr;
+    wire wr_deci = (cpu_addr == P_OFF_DECIMATION) && cpu_wr;
     
     // Clear flags via CPU Polling OR automatically on DMA burst completion
     wire soft_irq_ack = (wr_ctrl && cpu_di[DATA_WIDTH-1]) || dma_ack;
@@ -291,37 +324,37 @@ module adc_block #(
     // =========================================================================
     // 6. POLLING BUS READ DECODING
     // =========================================================================
-    wire rd_ctrl        = (cpu_addr == 6'h00) && cpu_rd;
-    wire rd_status      = (cpu_addr == 6'h01) && cpu_rd;
+    wire rd_ctrl        = (cpu_addr == P_OFF_CTRL)       && cpu_rd;
+    wire rd_status      = (cpu_addr == P_OFF_STATUS)     && cpu_rd;
 
-    // DA21 4AC (0x02 .. 0x0A)
-    wire rd_da21_cnt    = (cpu_addr == 6'h02) && cpu_rd;
-    wire rd_da21_ac1_l  = (cpu_addr == 6'h03) && cpu_rd;
-    wire rd_da21_ac1_h  = (cpu_addr == 6'h04) && cpu_rd;
-    wire rd_da21_ac2_l  = (cpu_addr == 6'h05) && cpu_rd;
-    wire rd_da21_ac2_h  = (cpu_addr == 6'h06) && cpu_rd;
-    wire rd_da21_ac3_l  = (cpu_addr == 6'h07) && cpu_rd;
-    wire rd_da21_ac3_h  = (cpu_addr == 6'h08) && cpu_rd;
-    wire rd_da21_ac4_l  = (cpu_addr == 6'h09) && cpu_rd;
-    wire rd_da21_ac4_h  = (cpu_addr == 6'h0A) && cpu_rd;
+    // DA21 4AC
+    wire rd_da21_cnt    = (cpu_addr == P_OFF_DA21_CNT)   && cpu_rd;
+    wire rd_da21_ac1_l  = (cpu_addr == P_OFF_DA21_AC1_L) && cpu_rd;
+    wire rd_da21_ac1_h  = (cpu_addr == P_OFF_DA21_AC1_H) && cpu_rd;
+    wire rd_da21_ac2_l  = (cpu_addr == P_OFF_DA21_AC2_L) && cpu_rd;
+    wire rd_da21_ac2_h  = (cpu_addr == P_OFF_DA21_AC2_H) && cpu_rd;
+    wire rd_da21_ac3_l  = (cpu_addr == P_OFF_DA21_AC3_L) && cpu_rd;
+    wire rd_da21_ac3_h  = (cpu_addr == P_OFF_DA21_AC3_H) && cpu_rd;
+    wire rd_da21_ac4_l  = (cpu_addr == P_OFF_DA21_AC4_L) && cpu_rd;
+    wire rd_da21_ac4_h  = (cpu_addr == P_OFF_DA21_AC4_H) && cpu_rd;
 
-    // DA22 4AC (0x0B .. 0x13)
-    wire rd_da22_cnt    = (cpu_addr == 6'h0B) && cpu_rd;
-    wire rd_da22_ac1_l  = (cpu_addr == 6'h0C) && cpu_rd;
-    wire rd_da22_ac1_h  = (cpu_addr == 6'h0D) && cpu_rd;
-    wire rd_da22_ac2_l  = (cpu_addr == 6'h0E) && cpu_rd;
-    wire rd_da22_ac2_h  = (cpu_addr == 6'h0F) && cpu_rd;
-    wire rd_da22_ac3_l  = (cpu_addr == 6'h10) && cpu_rd;
-    wire rd_da22_ac3_h  = (cpu_addr == 6'h11) && cpu_rd;
-    wire rd_da22_ac4_l  = (cpu_addr == 6'h12) && cpu_rd;
-    wire rd_da22_ac4_h  = (cpu_addr == 6'h13) && cpu_rd;
+    // DA22 4AC
+    wire rd_da22_cnt    = (cpu_addr == P_OFF_DA22_CNT)   && cpu_rd;
+    wire rd_da22_ac1_l  = (cpu_addr == P_OFF_DA22_AC1_L) && cpu_rd;
+    wire rd_da22_ac1_h  = (cpu_addr == P_OFF_DA22_AC1_H) && cpu_rd;
+    wire rd_da22_ac2_l  = (cpu_addr == P_OFF_DA22_AC2_L) && cpu_rd;
+    wire rd_da22_ac2_h  = (cpu_addr == P_OFF_DA22_AC2_H) && cpu_rd;
+    wire rd_da22_ac3_l  = (cpu_addr == P_OFF_DA22_AC3_L) && cpu_rd;
+    wire rd_da22_ac3_h  = (cpu_addr == P_OFF_DA22_AC3_H) && cpu_rd;
+    wire rd_da22_ac4_l  = (cpu_addr == P_OFF_DA22_AC4_L) && cpu_rd;
+    wire rd_da22_ac4_h  = (cpu_addr == P_OFF_DA22_AC4_H) && cpu_rd;
 
-    // DA45 4DC (0x14 .. 0x17)
-    wire rd_da45_dc1    = (cpu_addr == 6'h14) && cpu_rd;
-    wire rd_da45_dc2    = (cpu_addr == 6'h15) && cpu_rd;
-    wire rd_da45_dc3    = (cpu_addr == 6'h16) && cpu_rd;
-    wire rd_da45_dc4    = (cpu_addr == 6'h17) && cpu_rd;
-    wire rd_deci        = (cpu_addr == 6'h18) && cpu_rd;
+    // DA45 4DC
+    wire rd_da45_dc1    = (cpu_addr == P_OFF_DA45_DC1)   && cpu_rd;
+    wire rd_da45_dc2    = (cpu_addr == P_OFF_DA45_DC2)   && cpu_rd;
+    wire rd_da45_dc3    = (cpu_addr == P_OFF_DA45_DC3)   && cpu_rd;
+    wire rd_da45_dc4    = (cpu_addr == P_OFF_DA45_DC4)   && cpu_rd;
+    wire rd_deci        = (cpu_addr == P_OFF_DECIMATION) && cpu_rd;
 
     wire [DATA_WIDTH-1:0] status_reg = { {(DATA_WIDTH-4){1'b0}}, err_sticky, hw_valid_da45, hw_valid_da22, hw_valid_da21 };
     wire [DATA_WIDTH-1:0] ctrl_reg   = { 1'b0, reg_irq_en_adc, {(DATA_WIDTH-2){1'b0}} };
@@ -363,10 +396,13 @@ module adc_block #(
     // =========================================================================
     assign adc_data_out = {
         // DA21 Elevation (9 words: 4x 32-bit AC + 1x 16-bit Count)
+        // AC1..AC4 order = AD7367 channels A1, B1, A2, B2
         sh_da21_ac4, sh_da21_ac3, sh_da21_ac2, sh_da21_ac1, sh_da21_cnt,
         // DA22 Azimuth   (9 words: 4x 32-bit AC + 1x 16-bit Count)
+        // AC1..AC4 order = AD7367 channels A1, B1, A2, B2
         sh_da22_ac4, sh_da22_ac3, sh_da22_ac2, sh_da22_ac1, sh_da22_cnt,
         // DA45 Telemetry (4 words: 4x 16-bit DC)
+        // DC1..DC4 order = AD7367 channels A1, B1, A2, B2
         sh_da45_dc4, sh_da45_dc3, sh_da45_dc2, sh_da45_dc1
     };
 
