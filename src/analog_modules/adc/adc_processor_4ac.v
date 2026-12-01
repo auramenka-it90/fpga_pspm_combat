@@ -1,24 +1,44 @@
 `timescale 1ns / 1ps
-// ==============================================================================
-// MODULE: adc_processor_4ac
-// DESCRIPTION: Synchronous demodulator (Lock-in Amplifier) for 4 AC channels.
-//              Accumulates data over a full 360-degree carrier cycle.
-//              Optimized with 'f_clog2' to eliminate Xst:1710 trimming warnings.
-// ==============================================================================
+// =============================================================================
+// MODULE:       adc_processor_4ac
+// DESCRIPTION:  Phase-synchronous amplitude front-end (lock-in amplifier /
+//               synchronous demodulator) for one AD7367 group (DA21/DA22).
+//               Polls the ADC at a fixed 100 kHz rate, multiplies every raw
+//               sample by the sign of the comparator reference (comp_in) and
+//               integrates over one full carrier period. The integral is
+//               published on every rising zero-crossing of comp_in, so one
+//               output frame = exactly one 400 Hz network cycle.
+//
+// CHANNEL MAP (AD7367 SEQ sequencing, see ADC & Resolver Map.md):
+//   acc_ch1 <- A1, acc_ch2 <- B1, acc_ch3 <- A2, acc_ch4 <- B2
+//
+// DEMODULATION PRINCIPLE:
+//   acc = SUM( sign(comp_in) * raw_sample ) over a full cycle.
+//   In-phase signal adds up (x2), quadrature and DC components cancel out
+//   over the symmetric period. cnt_samples reports how many polls were
+//   integrated (STM32 normalizes and derives the half-period asymmetry).
+//
+// DATA PATH:
+//   raw int16 -> sign-extend to 32 bit -> signed accumulation -> 32-bit
+//   accumulator -> published on comp_in rising edge + ready_ac strobe.
+//
+// NOTE: unlike adc_processor_4dc there is NO programmable decimation here -
+//       the network period itself defines the integration window.
+// =============================================================================
 
 module adc_processor_4ac #(
-    parameter RANGE1_CFG   = 1'b0,
-    parameter RANGE0_CFG   = 1'b0,
-    parameter SAMPLE_TICKS = 1000
+    parameter RANGE1_CFG   = 1'b0,   // Hardwired level for ADC RANGE1 pin
+    parameter RANGE0_CFG   = 1'b0,   // Hardwired level for ADC RANGE0 pin
+    parameter SAMPLE_TICKS = 1000    // Poll period in clk (1000 @100 MHz = 100 kHz)
 )(
     // --- System Clock and Reset ---
-    input  wire         clk,
-    input  wire         rst_n,
+    input  wire         clk,         // System clock (100 MHz)
+    input  wire         rst_n,       // Synchronous reset (active low)
 
     // --- Common Reference Input ---
-    input  wire         comp_in,      
+    input  wire         comp_in,     // Cleaned comparator phase signal (UON12/UON23, already debounced)
 
-    // --- ADC Physical Interface ---
+    // --- ADC Physical Interface (to AD7367 pins) ---
     output wire         cnvst_n, 
     output wire         cs_n, 
     output wire         sclk, 
@@ -30,13 +50,13 @@ module adc_processor_4ac #(
     input  wire         dout_b,
 
     // --- Interface for STM32 ---
-    output reg  [31:0]  acc_ch1, 
-    output reg  [31:0]  acc_ch2, 
-    output reg  [31:0]  acc_ch3, 
-    output reg  [31:0]  acc_ch4,
-    output reg  [15:0]  cnt_samples,
-    output reg          ready_ac,
-    output wire         err_timeout_out
+    output reg  [31:0]  acc_ch1,     // Signed full-cycle integral of A1
+    output reg  [31:0]  acc_ch2,     // Signed full-cycle integral of B1
+    output reg  [31:0]  acc_ch3,     // Signed full-cycle integral of A2
+    output reg  [31:0]  acc_ch4,     // Signed full-cycle integral of B2
+    output reg  [15:0]  cnt_samples, // Number of polls integrated in the frame
+    output reg          ready_ac,    // 1-clk strobe: acc_* and cnt_samples updated (400 Hz)
+    output wire         err_timeout_out // ADC watchdog (driver pass-through)
 );
 
     // =========================================================
@@ -53,7 +73,9 @@ module adc_processor_4ac #(
     localparam integer TIMER_WIDTH = (f_clog2(SAMPLE_TICKS - 1) > 0) ? f_clog2(SAMPLE_TICKS - 1) : 1;
 
     // =========================================================
-    // 2. Sampling Timer (Exact 10-bit counter)
+    // 2. POLL TICK GENERATOR: start_pulse every SAMPLE_TICKS clocks.
+    //    If the driver is still busy (e.g. timeout storm) it simply ignores
+    //    the start, so ticks are silently swallowed - no deadlock.
     // =========================================================
     reg [TIMER_WIDTH-1:0] sampling_timer;
     reg                   start_pulse;
@@ -74,7 +96,8 @@ module adc_processor_4ac #(
     end
 
     // =========================================================
-    // 3. ADC Controller Instance
+    // 3. ADC DRIVER: mode 00 (all channels), two SEQ conversions per poll
+    //    (addr=1: A1/B1, addr=0: A2/B2), outputs sign-extended to int16.
     // =========================================================
     wire [15:0] raw_a1, raw_b1, raw_a2, raw_b2;
     wire        ready_pulse;
@@ -105,7 +128,10 @@ module adc_processor_4ac #(
     );
 
     // =========================================================
-    // 4. Signal Routing & Extension
+    // 4. SIGNAL SIGN EXTENSION AND REFERENCE EDGE DETECTION
+    //    ext_chX: int16 -> int32 for overflow-safe accumulation.
+    //    comp_edge: 1-clk pulse on the rising (zero-crossing) edge of the
+    //    reference; defines the end of one integration period.
     // =========================================================
     wire [31:0] ext_ch1 = {{16{raw_a1[15]}}, raw_a1};
     wire [31:0] ext_ch2 = {{16{raw_b1[15]}}, raw_b1};
@@ -122,7 +148,13 @@ module adc_processor_4ac #(
     wire comp_edge = comp_in && !comp_d; 
 
     // =========================================================
-    // 5. Engine: Quad Synchronous Demodulator
+    // 5. Engine: QUAD SYNCHRONOUS DEMODULATOR
+    //    Each poll accumulates +/- sample depending on the reference sign
+    //    (multiplication by the square wave). On the reference rising edge
+    //    the full-cycle integrals are published atomically (all 4 channels +
+    //    sample count in one clock), the ready_ac strobe fires and the
+    //    accumulators re-arm for the next period.
+    //    Overflow: 2^15 x ~250 samples/period fits int32 with large margin.
     // =========================================================
     reg [31:0] int_ch1, int_ch2, int_ch3, int_ch4;
     reg [15:0] cnt_int;
@@ -141,6 +173,7 @@ module adc_processor_4ac #(
             ready_ac <= 1'b0; 
             
             if (comp_edge) begin
+                // Full period done: publish integrals and re-arm
                 acc_ch1 <= int_ch1; acc_ch2 <= int_ch2;
                 acc_ch3 <= int_ch3; acc_ch4 <= int_ch4;
                 cnt_samples <= cnt_int;
@@ -150,6 +183,7 @@ module adc_processor_4ac #(
                 int_ch3 <= 32'd0; int_ch4 <= 32'd0;
                 cnt_int <= 16'd0;
             end else if (ready_pulse) begin
+                // Multiply-by-sign integration, split by half-period
                 if (comp_in) begin
                     int_ch1 <= int_ch1 + ext_ch1;
                     int_ch2 <= int_ch2 + ext_ch2;
