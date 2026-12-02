@@ -137,6 +137,10 @@ module adc_block #(
     wire      err_da21, err_da22, err_da45;
     reg       err_sticky;
 
+    // cpu_di control bits [13:5] are architecturally unused (registers take
+    // [15], [14], [4:0] only); keep a load so the tool reports no dead port.
+    (* keep = "TRUE" *) wire unused_cpu_di = |cpu_di[13:5];
+
     wire wr_ctrl = (cpu_addr == P_OFF_CTRL) && cpu_wr;
     wire wr_deci = (cpu_addr == P_OFF_DECIMATION) && cpu_wr;
     

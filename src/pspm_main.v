@@ -138,6 +138,7 @@ module pspm_main (
     // =========================================================================
     wire gen_uon12;
     wire gen_uon23;
+(* keep = "TRUE" *) wire gen_uon31_w; // Reserved phase-3 output (kept, unused yet)
 
     bist_generator #(
         .SYS_CLK_FREQ (`_D_CLK_),        // 100 MHz
@@ -147,7 +148,7 @@ module pspm_main (
         .rst          (rst),
         .gen_uon12    (gen_uon12),
         .gen_uon23    (gen_uon23),
-        .gen_uon31    ()                 // Reserved third phase, not wired yet
+        .gen_uon31    (gen_uon31_w)      // Reserved third phase, not wired yet
     );
 
     // =========================================================================
@@ -245,6 +246,10 @@ module pspm_main (
     // =========================================================================
     wire [`_D_DATA_WIDTH_-1:0] debug_misc_out; 
     wire [14:0]                debug_tp_mux_out;
+    wire [2:0]                 rbi_mode;
+    wire [15:0]                rbi_speed;
+    wire [15:0]                rbi_amp;
+    wire [15:0]                rbi_angle_now;
 
     debug_module #(
         .ADR_WIDTH (`_D_S_CHIP_ADDR_WIDTH_),
@@ -258,7 +263,11 @@ module pspm_main (
         .cpu_rd           (rd_dev_s[`_D_S_DEBUG_ID_]),
         .cpu_do           (data_rd_dev_s[`_D_S_DEBUG_ID_]),
         .misc_out         (debug_misc_out),
-        .tp_mux_out       (debug_tp_mux_out)
+        .tp_mux_out       (debug_tp_mux_out),
+        .rbi_mode         (rbi_mode),
+        .rbi_speed        (rbi_speed),
+        .rbi_amp          (rbi_amp),
+        .rbi_angle        (rbi_angle_now)
     );
 
     // Physical LED mapping (UCF): led[0]=VD35 (green), led[1]=VD36 (yellow),
@@ -325,7 +334,11 @@ module pspm_main (
     );
 
     // Hardware Multiplexer for Resolver Reference Phase: Bit [4] (0=UON12, 1=UON23)
-    wire res_comp_mux = debug_misc_out[4] ? comp_uon23_clean : comp_uon12_clean;
+    // MISC bit[6] (Resolver BIST) forces the real lock-in detector to stop:
+    // its reference input is held low, DMA data comes from resolver_bist.
+    wire res_bist_en  = debug_misc_out[6];
+    wire res_comp_mux = res_bist_en ? 1'b0
+                                    : (debug_misc_out[4] ? comp_uon23_clean : comp_uon12_clean);
 
     // =========================================================================
     // CONTROL PLANE: INTERRUPT CONTROLLER (Device ID = 2)
@@ -447,6 +460,24 @@ module pspm_main (
         .range1       ()
     );
 
+    // Resolver Telemetry BIST: synthetic 400 Hz frames (MISC bit[6] enable).
+    // Time base is the raw gen_uon23 edge, independent of MISC bit[5].
+    wire [143:0] res_bist_payload;
+
+    resolver_bist u_resolver_bist (
+        .clk        (clk),
+        .rst        (rst),
+        .gen_uon23  (gen_uon23),
+        .mode       (rbi_mode),
+        .speed      (rbi_speed),
+        .amp        (rbi_amp),
+        .payload    (res_bist_payload),
+        .angle_now  (rbi_angle_now)
+    );
+
+    // Data-plane substitution: DMA always sees one coherent 9-word frame
+    wire [143:0] res_payload_active = res_bist_en ? res_bist_payload : res_dma_payload;
+
     // =========================================================================
     // DATA PLANE: DAC SUBSYSTEM (10x AD5543) (Device ID = 3)
     // =========================================================================
@@ -478,9 +509,15 @@ module pspm_main (
     // Word [ 8: 0] Res Payload  (9 words)
     // (word [0] is transmitted first by the bridge)
     // =========================================================================
-    wire [15:0] dma_status_word = {11'd0, st_err_23, st_err_12, st_res_ovr, st_res_err, st_adc_err};
+    // In Resolver BIST mode the synthetic source owns the resolver status
+    // fields: real detector flags are masked (detector is stopped anyway) and
+    // bit[5] permanently marks the substitution so nobody mistakes synthetic
+    // telemetry for real shaft data.
+    wire st_res_err_act = res_bist_en ? 1'b0 : st_res_err;
+    wire st_res_ovr_act = res_bist_en ? 1'b0 : st_res_ovr;
+    wire [15:0] dma_status_word = {10'd0, res_bist_en, st_err_23, st_err_12, st_res_ovr_act, st_res_err_act, st_adc_err};
 
-    assign dma_data_to_stm32 = {dma_status_word, comp_dma_payload, adc_dma_payload, res_dma_payload};
+    assign dma_data_to_stm32 = {dma_status_word, comp_dma_payload, adc_dma_payload, res_payload_active};
 
     // =========================================================================
     // TEST POINTS MULTIPLEXER (Controlled by Debug Module)

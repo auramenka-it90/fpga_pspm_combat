@@ -55,7 +55,7 @@ module ad7367_multi_mode (
     assign range1 = cfg_range1;
 
     // Suppress unused mode input warning (Mode is fixed to 2'b00)
-    wire _unused_mode = &{1'b0, mode, 1'b0};
+    (* keep = "TRUE" *) wire unused_mode = |mode;
 
     // State Machine Definitions (Explicit binary encoding for XST optimization)
     localparam [3:0] 

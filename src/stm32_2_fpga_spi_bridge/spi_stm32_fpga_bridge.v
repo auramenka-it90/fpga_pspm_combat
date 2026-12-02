@@ -50,7 +50,8 @@ module spi_stm32_fpga_bridge (
 
     // --- Main SPI State Machine ---
     reg [5:0]  bit_cnt;
-    reg [15:0] rx_shifter; // Reduced to 16 bits to remove synthesis warnings
+    reg [15:0] rx_shifter; // bit 15 is the pre-shift R/W image (kept below)
+    (* keep = "TRUE" *) wire unused_rx15 = rx_shifter[15];
     reg [15:0] tx_shifter;
     reg        is_write;
 

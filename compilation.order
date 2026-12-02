@@ -17,3 +17,4 @@
 .\src\modules\comp_debounce_dyn.v
 .\src\modules\interrupt_controller.v
 .\src\modules\comparator_block.v
+.\src\modules\resolver_bist.v

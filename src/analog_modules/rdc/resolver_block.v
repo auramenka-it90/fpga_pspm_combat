@@ -78,7 +78,7 @@ module resolver_block #(
 	
 	
     // Suppress unused input bits warning
-    wire _unused_cpu_di = &{1'b0, cpu_di[13:8], 1'b0};
+    (* keep = "TRUE" *) wire unused_cpu_di = |cpu_di[13:8];
 
     // =========================================================================
     // 1. REGISTER MAP OFFSETS
