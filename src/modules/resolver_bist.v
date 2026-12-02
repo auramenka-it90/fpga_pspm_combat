@@ -27,9 +27,9 @@
 //               matching the real lock-in normalization (STM32 divides by
 //               SAMPLES_CNT, so rdc.c works with the frames unmodified).
 //
-// TIMING:       The entire computation is a 400 Hz event. It executes as a
-//               9-step micro-sequenced pipeline, one step per 5 clocks
-//               (450 ns total, 0.02 % of the tick period). EVERY stage holds
+// TIMING:       The entire computation is a 400 Hz event. It executes as an
+//               8-step micro-sequenced pipeline, one step per 5 clocks
+//               (400 ns total, 0.016 % of the tick period). EVERY stage holds
 //               at most one adder/multiplier/comparator level, so every path
 //               closes within a single 10 ns clock cycle. No UCF exceptions.
 //               The frame is posted atomically; DMA always reads one
@@ -107,7 +107,8 @@ module resolver_bist #(
     // 3. CONFIG PRE-STAGING (quasi-static registers, one pipeline level each)
     //    theta accumulator: 2^32 counts = 360 deg (modulo by 32-bit wrap)
     //    step per tick for speed = 1 (0.1 deg/s):
-    //      0.1 deg/s * 2.5 ms = 0.00025 deg = 2983.0 counts -> exact integer
+    //      0.1 deg/s * 2.5 ms = 0.00025 deg = 2982.6 counts -> rounded to
+    //      2983 (rate error +0.013 %, far below one BAM16 LSB)
     //    The triangle bound is held as its upper 16 BAM bits: the full value
     //    is always {tri_b16_r, 16'd0}, so no dead constant bits are stored.
     // =========================================================================
@@ -257,7 +258,7 @@ module resolver_bist #(
     endfunction
 
     // =========================================================================
-    // 6. FRAME PIPELINE (steps 3..9, one arithmetic level per stage)
+    // 6. FRAME PIPELINE (steps 3..8, one arithmetic level per stage)
     // =========================================================================
     // step 3 source: quadrant-corrected quarter index from the posted angle
     wire [15:0] ang     = theta[31:16];
