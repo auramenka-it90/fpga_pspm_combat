@@ -345,14 +345,15 @@ module pspm_main (
     // =========================================================================
     wire irq_adc_data_ready_uon23;
     
-    wire [1:0] hardware_irq_bus = {
+    wire [2:0] hardware_irq_bus = {
+        tick_1khz,                  // IRQ [2]: 1 kHz System Heartbeat (1-clk strobe)
         irq_freq_err,               // IRQ [1]: Frequency Watchdog Error
         irq_adc_data_ready_uon23             // IRQ [0]: ADC Block Data Ready (UON23)
     };
 
-    interrupt_controller #( 
+    interrupt_controller #(
         .ADR_WIDTH (`_D_S_CHIP_ADDR_WIDTH_),
-        .IRQ_LINES (2)              // Exactly 2 active lines!
+        .IRQ_LINES (3)              // Exactly 3 active lines!
     ) u_ic_inst (
         .clk        (clk), 
         .rst        (rst), 
@@ -522,8 +523,16 @@ module pspm_main (
     // =========================================================================
     // TEST POINTS MULTIPLEXER (Controlled by Debug Module)
     // =========================================================================
-    wire [31:0] tp_signals;
-    
+    // Three dedicated 32-slot tables, one per programmable testpoint, grouped
+    // by subject so each TP is a self-contained analyzer:
+    //   TP5 = ADC subsystem (4 chips + events) and phase inputs
+    //   TP6 = DAC (10 chips) + SPI/DMA bus + ALL device wr/rd strobes
+    //   TP7 = interrupt controller, watchdogs, UART/RS-485, system flags
+    // tp[8] is reserved: hard-wired 1 kHz heartbeat, never switched.
+    wire [31:0] tp5_signals;
+    wire [31:0] tp6_signals;
+    wire [31:0] tp7_signals;
+
     // Free-running square wave (~50 MHz / 2^1) proving the core clock lives;
     // observable on any TP regardless of the mux settings.
     reg clk_monitor_div2;
@@ -534,59 +543,107 @@ module pspm_main (
             clk_monitor_div2 <= ~clk_monitor_div2;
     end
 
-    assign tp_signals[0]  = 1'b0;               // Default (GND)
-    assign tp_signals[1]  = clk_monitor_div2;   // Divided Clock (50 MHz monitor)
-    assign tp_signals[2]  = tick_1khz;          // 1 kHz timebase tick
-    assign tp_signals[3]  = !fpga_2_stm32_interrupt_N; // IRQ line, shown active-high
-    
-    // --- Comparators & Internal Generator ---
-    assign tp_signals[4]  = UON12;
-    assign tp_signals[5]  = comp_uon12_clean;
-    assign tp_signals[6]  = UON23;
-    assign tp_signals[7]  = comp_uon23_clean;
-    assign tp_signals[8]  = gen_uon12;          // Internal 400Hz Gen Phase 1-2
-    
-    // --- SPI & DMA ---
-    assign tp_signals[9]  = spi_stm32_nss_p;
-    assign tp_signals[10] = spi_stm32_nss_d;
-    assign tp_signals[11] = dma_wr_strobe;
-    assign tp_signals[12] = dma_rd_strobe;
-    
-    // --- SPI Device Strobes ---
-    assign tp_signals[13] = wr_dev_s[`_D_S_DEBUG_ID_];
-    assign tp_signals[14] = rd_dev_s[`_D_S_DEBUG_ID_];
-    assign tp_signals[15] = wr_dev_s[`_D_S_ADC_BLOCK_ID_];
-    assign tp_signals[16] = rd_dev_s[`_D_S_ADC_BLOCK_ID_];
-    assign tp_signals[17] = wr_dev_s[`_D_S_RESOLVER_ID_];
-    
-    // --- ADC Subsystem ---
-    assign tp_signals[18] = da21_cnvst_n;
-    assign tp_signals[19] = da22_cnvst_n;
-    assign tp_signals[20] = da45_cnvst_n;
-    assign tp_signals[21] = irq_adc_data_ready_uon23;
-    
-    // --- Resolver ---
-    assign tp_signals[22] = res_cnvst_n;
-    assign tp_signals[23] = gen_uon23;          // Internal 400Hz Gen Phase 2-3
-    
-    // --- DAC ---
-    assign tp_signals[24] = dac_cs_n[1];
-    assign tp_signals[25] = dac_clk;
-    
-    // --- UART / RS-485 Diagnostics ---
-    assign tp_signals[26] = usart2_fpga_tx;
-    assign tp_signals[27] = usart2_fpga_rx;
-    assign tp_signals[28] = de2;
-    assign tp_signals[29] = de3;
-    
-    assign tp_signals[31:30] = 2'd0;
+    // --- TP5: ADC subsystem + phase inputs ---
+    assign tp5_signals[0]  = 1'b0;
+    assign tp5_signals[1]  = da21_cnvst_n;
+    assign tp5_signals[2]  = da21_cs_n;
+    assign tp5_signals[3]  = da21_sclk;
+    assign tp5_signals[4]  = da21_busy;
+    assign tp5_signals[5]  = da21_dout_a;
+    assign tp5_signals[6]  = da22_cnvst_n;
+    assign tp5_signals[7]  = da22_cs_n;
+    assign tp5_signals[8]  = da22_sclk;
+    assign tp5_signals[9]  = da22_busy;
+    assign tp5_signals[10] = da22_dout_a;
+    assign tp5_signals[11] = da45_cnvst_n;
+    assign tp5_signals[12] = da45_cs_n;
+    assign tp5_signals[13] = da45_sclk;
+    assign tp5_signals[14] = da45_busy;
+    assign tp5_signals[15] = da45_dout_a;
+    assign tp5_signals[16] = res_cnvst_n;
+    assign tp5_signals[17] = res_cs_n;
+    assign tp5_signals[18] = res_sclk;
+    assign tp5_signals[19] = res_dout_a;
+    assign tp5_signals[20] = res_dout_b;
+    assign tp5_signals[21] = da21_addr;
+    assign tp5_signals[22] = da22_addr;
+    assign tp5_signals[23] = da45_addr;
+    assign tp5_signals[24] = res_addr;
+    assign tp5_signals[25] = irq_adc_data_ready_uon23;
+    assign tp5_signals[26] = st_adc_err;
+    assign tp5_signals[27] = dma_rd_strobe;
+    assign tp5_signals[28] = UON12;
+    assign tp5_signals[29] = comp_uon12_clean;
+    assign tp5_signals[30] = UON23;
+    assign tp5_signals[31] = comp_uon23_clean;
 
-    // Dynamic Routing to Physical Pins: each scope pin selects one of the
-    // 32 signals above via a 5-bit field of debug_tp_mux_out (DEBUG module).
-    // tp[8] is reserved: hard-wired 1 kHz heartbeat, never switched.
-    assign tp[5] = tp_signals[ debug_tp_mux_out[4:0]   ];
-    assign tp[6] = tp_signals[ debug_tp_mux_out[9:5]   ];
-    assign tp[7] = tp_signals[ debug_tp_mux_out[14:10] ];
+    // --- TP6: DAC + SPI/DMA bus + all device strobes ---
+    assign tp6_signals[0]  = 1'b0;
+    assign tp6_signals[1]  = dac_clk;
+    assign tp6_signals[2]  = dac_sdi;
+    assign tp6_signals[3]  = dac_cs_n[1];
+    assign tp6_signals[4]  = dac_cs_n[2];
+    assign tp6_signals[5]  = dac_cs_n[3];
+    assign tp6_signals[6]  = dac_cs_n[4];
+    assign tp6_signals[7]  = dac_cs_n[5];
+    assign tp6_signals[8]  = dac_cs_n[6];
+    assign tp6_signals[9]  = dac_cs_n[7];
+    assign tp6_signals[10] = dac_cs_n[8];
+    assign tp6_signals[11] = dac_cs_n[9];
+    assign tp6_signals[12] = dac_cs_n[10];
+    assign tp6_signals[13] = spi_stm32_sck;
+    assign tp6_signals[14] = spi_stm32_mosi;
+    assign tp6_signals[15] = spi_stm32_miso;
+    assign tp6_signals[16] = spi_stm32_nss_p;
+    assign tp6_signals[17] = spi_stm32_nss_d;
+    assign tp6_signals[18] = wr_dev_s[`_D_S_DEBUG_ID_];
+    assign tp6_signals[19] = rd_dev_s[`_D_S_DEBUG_ID_];
+    assign tp6_signals[20] = wr_dev_s[`_D_S_INT_CTRL_ID_];
+    assign tp6_signals[21] = rd_dev_s[`_D_S_INT_CTRL_ID_];
+    assign tp6_signals[22] = wr_dev_s[`_D_S_DAC_ID_];
+    assign tp6_signals[23] = rd_dev_s[`_D_S_DAC_ID_];
+    assign tp6_signals[24] = wr_dev_s[`_D_S_RESOLVER_ID_];
+    assign tp6_signals[25] = rd_dev_s[`_D_S_RESOLVER_ID_];
+    assign tp6_signals[26] = wr_dev_s[`_D_S_ADC_BLOCK_ID_];
+    assign tp6_signals[27] = rd_dev_s[`_D_S_ADC_BLOCK_ID_];
+    assign tp6_signals[28] = wr_dev_s[`_D_S_COMP_ID_];
+    assign tp6_signals[29] = rd_dev_s[`_D_S_COMP_ID_];
+    assign tp6_signals[30] = dma_wr_strobe;
+    assign tp6_signals[31] = dma_rd_strobe;
+
+    // --- TP7: interrupts, watchdogs, UART/RS-485, system flags ---
+    assign tp7_signals[0]  = 1'b0;
+    assign tp7_signals[1]  = !fpga_2_stm32_interrupt_N; // IRQ line, active-high view
+    assign tp7_signals[2]  = hardware_irq_bus[0];  // IC line 0 source: ADC data ready
+    assign tp7_signals[3]  = hardware_irq_bus[1];  // IC line 1 source: freq watchdog
+    assign tp7_signals[4]  = hardware_irq_bus[2];  // IC line 2 source: 1 kHz tick
+    assign tp7_signals[5]  = st_err_12;
+    assign tp7_signals[6]  = st_err_23;
+    assign tp7_signals[7]  = st_adc_err;
+    assign tp7_signals[8]  = uart_mux_sel;         // 0 = DD4, 1 = DD5
+    assign tp7_signals[9]  = usart2_fpga_tx;
+    assign tp7_signals[10] = usart2_fpga_rx;
+    assign tp7_signals[11] = de2;
+    assign tp7_signals[12] = de3;
+    assign tp7_signals[13] = debug_misc_out[5];    // internal 400 Hz gen owns UON inputs
+    assign tp7_signals[14] = res_bist_en;          // resolver BIST substitution active
+    assign tp7_signals[15] = res_payload_active[143]; // MSB of sin_roll int. in active payload
+    assign tp7_signals[16] = gen_uon12;
+    assign tp7_signals[17] = gen_uon23;
+    assign tp7_signals[18] = clk_monitor_div2;     // ~25 MHz square: core clock alive
+    assign tp7_signals[19] = tx2;                  // RS-485 TX to DD4
+    assign tp7_signals[20] = tx3;                  // RS-485 TX to DD5
+    assign tp7_signals[21] = w25q128_nss;          // flash CS (must stay high)
+    assign tp7_signals[22] = led[0];               // VD35 green  (MISC bit 0)
+    assign tp7_signals[23] = led[1];               // VD36 yellow (MISC bit 1)
+    assign tp7_signals[24] = led[2];               // VD37 red    (MISC bit 2)
+    assign tp7_signals[31:25] = 7'd0;              // spare: future IC pending strobes
+
+    // Dynamic Routing to Physical Pins: each scope pin selects one slot of
+    // its own table via a 5-bit field of debug_tp_mux_out (DEBUG module).
+    assign tp[5] = tp5_signals[ debug_tp_mux_out[4:0]   ];
+    assign tp[6] = tp6_signals[ debug_tp_mux_out[9:5]   ];
+    assign tp[7] = tp7_signals[ debug_tp_mux_out[14:10] ];
     assign tp[8] = tick_1khz;
 	
 endmodule
