@@ -129,90 +129,145 @@ TP8 устроена иначе: слот `0` — не сигнал, а сост
 Назначение слотов (четыре независимые таблицы — любые четыре сигнала,
 по одному с каждой тестточки, наблюдаются одновременно):
 
-**TP5 — АЦП-подсистема и фазовые входы**
+**TP5 — АЦП-подсистема и фазовые входы** (регистр 0x03, биты [4:0])
 
-| Слот | Сигнал | | Слот | Сигнал |
-| :-: | :--- | :-: | :--- |
-| 0 | (выключено, 0) | 16 | `res_cnvst_n` (CNV резольверного АЦП) |
-| 1 | `da21_cnvst_n` (CNV DA21) | 17 | `res_cs_n` |
-| 2 | `da21_cs_n` | 18 | `res_sclk` |
-| 3 | `da21_sclk` | 19 | `res_dout_a` (SDOTA3) |
-| 4 | `da21_busy` | 20 | `res_dout_b` (SDOTB3) |
-| 5 | `da21_dout_a` (SDOTA1) | 21 | `da21_addr` (выбор канала) |
-| 6 | `da22_cnvst_n` (CNV DA22) | 22 | `da22_addr` |
-| 7 | `da22_cs_n` | 23 | `da45_addr` |
-| 8 | `da22_sclk` | 24 | `res_addr` |
-| 9 | `da22_busy` | 25 | `irq_adc_data_ready_uon23` |
-| 10 | `da22_dout_a` (SDOTA2) | 26 | `st_adc_err` |
-| 11 | `da45_cnvst_n` (CNV DA45) | 27 | `dma_rd_strobe` |
-| 12 | `da45_cs_n` | 28 | `UON12` (вход компаратора) |
-| 13 | `da45_sclk` | 29 | `comp_uon12_clean` (выход компаратора) |
-| 14 | `da45_busy` | 30 | `UON23` (вход компаратора) |
-| 15 | `da45_dout_a` (SDOTA4) | 31 | `comp_uon23_clean` (выход компаратора) |
+```text
+ slot  сигнал                   примечание
+    0  (выключено, постоянный 0)
+    1  da21_cnvst_n             CNV кристалла DA21
+    2  da21_cs_n
+    3  da21_sclk
+    4  da21_busy
+    5  da21_dout_a              SDOTA1 (канал A)
+    6  da22_cnvst_n             CNV кристалла DA22
+    7  da22_cs_n
+    8  da22_sclk
+    9  da22_busy
+   10  da22_dout_a              SDOTA2 (канал A)
+   11  da45_cnvst_n             CNV кристалла DA45
+   12  da45_cs_n
+   13  da45_sclk
+   14  da45_busy
+   15  da45_dout_a              SDOTA4 (канал A)
+   16  res_cnvst_n              CNV резольверного АЦП
+   17  res_cs_n
+   18  res_sclk
+   19  res_dout_a               SDOTA3 (канал A)
+   20  res_dout_b               SDOTB3 (канал B)
+   21  da21_addr                выбор канала DA21
+   22  da22_addr                выбор канала DA22
+   23  da45_addr                выбор канала DA45
+   24  res_addr                 выбор канала резольверного АЦП
+   25  irq_adc_data_ready_uon23 строб готовности данных (IC line 0)
+   26  st_adc_err               залипший флаг ошибки АЦП
+   27  dma_rd_strobe            такт чтения DMA из ПЛИС
+   28  UON12                    вход компаратора сети
+   29  comp_uon12_clean         выход компаратора UON12
+   30  UON23                    вход компаратора сети
+   31  comp_uon23_clean         выход компаратора UON23
+```
 
-**TP6 — ЦАП, шина SPI, стробы устройств**
+**TP6 — ЦАП, шина SPI, стробы устройств** (регистр 0x03, биты [9:5])
 
-| Слот | Сигнал | | Слот | Сигнал |
-| :-: | :--- | :-: | :--- |
-| 0 | (выключено, 0) | 16 | `spi_stm32_nss_p` (регистровый CS) |
-| 1 | `dac_clk` (SCLK AD5543) | 17 | `spi_stm32_nss_d` (DMA CS) |
-| 2 | `dac_sdi` (SDI AD5543) | 18 | `wr` DEV1 DEBUG (строб) |
-| 3 | `dac_cs_n[1]` (CS DAC1) | 19 | `rd` DEV1 DEBUG |
-| 4 | `dac_cs_n[2]` (CS DAC2) | 20 | `wr` DEV2 INT_CTRL |
-| 5 | `dac_cs_n[3]` | 21 | `rd` DEV2 INT_CTRL |
-| 6 | `dac_cs_n[4]` | 22 | `wr` DEV3 DAC |
-| 7 | `dac_cs_n[5]` | 23 | `rd` DEV3 DAC |
-| 8 | `dac_cs_n[6]` | 24 | `wr` DEV4 RESOLVER |
-| 9 | `dac_cs_n[7]` | 25 | `rd` DEV4 RESOLVER |
-| 10 | `dac_cs_n[8]` | 26 | `wr` DEV5 ADC_BLOCK |
-| 11 | `dac_cs_n[9]` | 27 | `rd` DEV5 ADC_BLOCK |
-| 12 | `dac_cs_n[10]` | 28 | `wr` DEV6 COMP |
-| 13 | `spi_stm32_sck` | 29 | `rd` DEV6 COMP |
-| 14 | `spi_stm32_mosi` | 30 | `dma_wr_strobe` |
-| 15 | `spi_stm32_miso` | 31 | `dma_rd_strobe` |
+```text
+ slot  сигнал                   примечание
+    0  (выключено, постоянный 0)
+    1  dac_clk                  SCLK AD5543
+    2  dac_sdi                  SDI AD5543
+    3  dac_cs_n[1]              CS DAC1
+    4  dac_cs_n[2]              CS DAC2
+    5  dac_cs_n[3]              CS DAC3
+    6  dac_cs_n[4]              CS DAC4
+    7  dac_cs_n[5]              CS DAC5
+    8  dac_cs_n[6]              CS DAC6
+    9  dac_cs_n[7]              CS DAC7
+   10  dac_cs_n[8]              CS DAC8
+   11  dac_cs_n[9]              CS DAC9
+   12  dac_cs_n[10]             CS DAC10
+   13  spi_stm32_sck            SCK шины STM32->ПЛИС
+   14  spi_stm32_mosi           MOSI
+   15  spi_stm32_miso           MISO
+   16  spi_stm32_nss_p          CS регистрового канала
+   17  spi_stm32_nss_d          CS DMA-канала
+   18  wr DEV1 DEBUG            строб записи устройства
+   19  rd DEV1 DEBUG            строб чтения устройства
+   20  wr DEV2 INT_CTRL
+   21  rd DEV2 INT_CTRL
+   22  wr DEV3 DAC
+   23  rd DEV3 DAC
+   24  wr DEV4 RESOLVER
+   25  rd DEV4 RESOLVER
+   26  wr DEV5 ADC_BLOCK
+   27  rd DEV5 ADC_BLOCK
+   28  wr DEV6 COMP
+   29  rd DEV6 COMP
+   30  dma_wr_strobe            такт записи DMA в ПЛИС
+   31  dma_rd_strobe            такт чтения DMA из ПЛИС
+```
 
-**TP7 — прерывания, сторожа, UART/RS-485, системные флаги**
+**TP7 — прерывания, сторожа, UART/RS-485, системные флаги** (регистр 0x03,
+биты [14:10])
 
-| Слот | Сигнал | | Слот | Сигнал |
-| :-: | :--- | :-: | :--- |
-| 0 | (выключено, 0) | 16 | `gen_uon12` (фаза BIST-генератора) |
-| 1 | `!irq_out_N` (линия IRQ, активный = 1) | 17 | `gen_uon23` (фаза BIST-генератора) |
-| 2 | IC line[0] — ADC data ready | 18 | `clk_monitor_div2` (~25 МГц: ядро живое) |
-| 3 | IC line[1] — сторож частоты | 19 | `tx2` (RS-485 TX, канал DD4) |
-| 4 | IC line[2] — тик 100 Гц | 20 | `tx3` (RS-485 TX, канал DD5) |
-| 5 | `st_err_12` (sticky-флаг) | 21 | `w25q128_nss` (CS flash, должен быть 1) |
-| 6 | `st_err_23` (sticky-флаг) | 22 | `led[0]` (VD35 зелёный, MISC bit0) |
-| 7 | `st_adc_err` (sticky-флаг) | 23 | `led[1]` (VD36 жёлтый, MISC bit1) |
-| 8 | `uart_mux_sel` (0=DD4, 1=DD5) | 24 | `led[2]` (VD37 красный, MISC bit2) |
-| 9 | `usart2_fpga_tx` | 25…31 | резерв (0; будущие стробы IC) |
-| 10 | `usart2_fpga_rx` | | |
-| 11 | `de2` (разрешение передатчика DD4) | | |
-| 12 | `de3` (разрешение передатчика DD5) | | |
-| 13 | MISC bit[5] (BIST-фазы 400 Гц включены) | | |
-| 14 | `res_bist_en` (синтетика резольвера) | | |
-| 15 | `res_payload_active[143]` (MSB sin в активном кадре) | | |
+```text
+ slot  сигнал                   примечание
+    0  (выключено, постоянный 0)
+    1  !irq_out_N               линия IRQ ПЛИС->STM32 (активный = 1)
+    2  IC line[0]               источник: готовность данных АЦП
+    3  IC line[1]               источник: сторож частоты сети
+    4  IC line[2]               источник: тик 100 Гц (heartbeat)
+    5  st_err_12                залипший флаг сети 1-2
+    6  st_err_23                залипший флаг сети 2-3
+    7  st_adc_err               залипший флаг ошибки АЦП
+    8  uart_mux_sel             0 = DD4, 1 = DD5
+    9  usart2_fpga_tx           UART STM32->ПЛИС
+   10  usart2_fpga_rx           UART ПЛИС->STM32
+   11  de2                      разрешение передатчика DD4
+   12  de3                      разрешение передатчика DD5
+   13  MISC bit[5]              BIST-фазы 400 Гц включены
+   14  res_bist_en              синтетика резольвера включена
+   15  res_payload_active[143]  MSB sin в активном кадре резольвера
+   16  gen_uon12                фаза BIST-генератора UON12
+   17  gen_uon23                фаза BIST-генератора UON23
+   18  clk_monitor_div2         ~25 МГц: ядро ПЛИС живое
+   19  tx2                      RS-485 TX, канал DD4
+   20  tx3                      RS-485 TX, канал DD5
+   21  w25q128_nss              CS flash (в норме всегда 1)
+   22  led[0]                   VD35 зелёный  (MISC bit0)
+   23  led[1]                   VD36 жёлтый   (MISC bit1)
+   24  led[2]                   VD37 красный  (MISC bit2)
+   25..31  (резерв, постоянный 0; будущие стробы IC)
+```
 
-**TP8 — второй/третий луч: данные АЦП, busy, зеркала ЦАП** (регистр TP_MUX2;
-слот 0 = эталон 1 кГц)
+**TP8 — второй/третий луч: данные АЦП, busy, зеркала ЦАП** (регистр 0x08,
+биты [4:0]; слот 0 = эталон 1 кГц, «мьюкс отключён»)
 
-| Слот | Сигнал | | Слот | Сигнал |
-| :-: | :--- | :-: | :--- |
-| 0 | **эталон `tick_1khz`** (мьюкс выключен) | 7 | `da45_busy` |
-| 1 | `da21_dout_b` (SDOTB1) | 8 | `res_busy` (BUSY резольверного АЦП) |
-| 2 | `da22_dout_b` (SDOTB2) | 9 | `dac_cs_n[1]` (CS DAC1) |
-| 3 | `da45_dout_b` (SDOTB4) | 10 | `dac_cs_n[2]` (CS DAC2) |
-| 4 | `res_dout_b` (SDOTB3) | 11 | `dac_clk` (SCLK AD5543, зеркало) |
-| 5 | `da21_busy` | 12 | `dac_sdi` (AD5543, зеркало) |
-| 6 | `da22_busy` | 13…31 | резерв (0) |
+```text
+ slot  сигнал                   примечание
+    0  ЭТАЛОН tick_1khz         мьюкс выключен (состояние после подачи
+                                питания; запись 0 возвращает эталон)
+    1  da21_dout_b              SDOTB1 (канал B DA21)
+    2  da22_dout_b              SDOTB2 (канал B DA22)
+    3  da45_dout_b              SDOTB4 (канал B DA45)
+    4  res_dout_b               SDOTB3 (канал B резольверного АЦП)
+    5  da21_busy                зеркало BUSY1 (пара: CNV на TP5)
+    6  da22_busy                зеркало BUSY2
+    7  da45_busy                зеркало BUSY4
+    8  res_busy                 BUSY резольверного АЦП (нет на TP5..TP7)
+    9  dac_cs_n[1]              CS DAC1 (para: SCLK/SDI на TP6)
+   10  dac_cs_n[2]              CS DAC2
+   11  dac_clk                  SCLK AD5543 (зеркало TP6)
+   12  dac_sdi                  SDI AD5543 (зеркало TP6)
+   13..31  (резерв, постоянный 0)
+```
 
 Типовые пары для двухлучевого монитора (луч A / луч B):
 
-| Задача | Луч A | Луч B |
-| :--- | :--- | :--- |
-| АЦП: запуск против готовности | TP5=1/6/11/16 (CNV) | TP8=5/6/7/8 (BUSY) |
-| АЦП: канал A против канала B | TP5=5/10/15 (SDOTA) | TP8=1/2/3 (SDOTB) |
-| ЦАП: тактовая против CS | TP6=1 (SCLK) или 2 (SDI) | TP8=9/10 (CS) |
-| Шина STM32↔ПЛИС | TP6=13/14 (SCK/MOSI) | TP6=16/17 через TP8-зеркало или TP5 |
+```text
+ АЦП: запуск против готовности  TP5 = 1/6/11/16 (CNV)   TP8 = 5/6/7/8 (BUSY)
+ АЦП: канал A против канала B   TP5 = 5/10/15 (SDOTA)   TP8 = 1/2/3 (SDOTB)
+ ЦАП: тактовая против CS        TP6 = 1 (SCLK) / 2 (SDI) TP8 = 9/10 (CS)
+ Шина STM32<->ПЛИС              TP6 = 13/14 (SCK/MOSI)  TP6 = 16/17 (CS)
+```
 
 ## Resolver BIST — генератор синтетических кадров резольвера
 
