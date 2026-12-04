@@ -248,6 +248,7 @@ module pspm_main (
     // =========================================================================
     wire [`_D_DATA_WIDTH_-1:0] debug_misc_out; 
     wire [14:0]                debug_tp_mux_out;
+    wire [4:0]                 debug_tp8_mux_out;
     wire [2:0]                 rbi_mode;
     wire [15:0]                rbi_speed;
     wire [15:0]                rbi_amp;
@@ -266,6 +267,7 @@ module pspm_main (
         .cpu_do           (data_rd_dev_s[`_D_S_DEBUG_ID_]),
         .misc_out         (debug_misc_out),
         .tp_mux_out       (debug_tp_mux_out),
+        .tp8_mux_out      (debug_tp8_mux_out),
         .rbi_mode         (rbi_mode),
         .rbi_speed        (rbi_speed),
         .rbi_amp          (rbi_amp),
@@ -530,7 +532,8 @@ module pspm_main (
     //   TP5 = ADC subsystem (4 chips + events) and phase inputs
     //   TP6 = DAC (10 chips) + SPI/DMA bus + ALL device wr/rd strobes
     //   TP7 = interrupt controller, watchdogs, UART/RS-485, system flags
-    // tp[8] is reserved: hard-wired 1 kHz heartbeat, never switched.
+    // TP8 is muxed via REG_TP_MUX2 (DEBUG 0x08) bits[4:0]; slot 0 falls back
+    // to the 1 kHz reference, so the scope default survives power-on.
     wire [31:0] tp5_signals;
     wire [31:0] tp6_signals;
     wire [31:0] tp7_signals;
@@ -641,11 +644,32 @@ module pspm_main (
     assign tp7_signals[24] = led[2];               // VD37 red    (MISC bit 2)
     assign tp7_signals[31:25] = 7'd0;              // spare: future IC pending strobes
 
+    // TP8 table: second scope channel companion. Slot 0 is not a signal:
+    // it selects the 1 kHz reference (default after power-on, "mux disabled").
+    // Contents: signals unavailable on other TPs (SDOTB, busy mirrors,
+    // res_busy) plus DAC mirrors for ADC+DAC / DAC+DAC pairs.
+    wire [31:0] tp8_signals;
+    assign tp8_signals[0]  = 1'b0;                 // unused: slot 0 handled by default mux
+    assign tp8_signals[1]  = da21_dout_b;          // SDOTB1 (chip DA21, channel B)
+    assign tp8_signals[2]  = da22_dout_b;          // SDOTB2 (chip DA22, channel B)
+    assign tp8_signals[3]  = da45_dout_b;          // SDOTB4 (chip DA45, channel B)
+    assign tp8_signals[4]  = res_dout_b;           // SDOTB3 (resolver, channel B)
+    assign tp8_signals[5]  = da21_busy;            // busy mirrors for convst+busy pairs
+    assign tp8_signals[6]  = da22_busy;
+    assign tp8_signals[7]  = da45_busy;
+    assign tp8_signals[8]  = res_busy;             // resolver BUSY (not on TP5..TP7)
+    assign tp8_signals[9]  = dac_cs_n[1];          // DAC pair companion (TP6 = clk/sdi)
+    assign tp8_signals[10] = dac_cs_n[2];
+    assign tp8_signals[11] = dac_clk;              // DAC mirrors
+    assign tp8_signals[12] = dac_sdi;
+    assign tp8_signals[31:13] = 19'd0;             // spare
+
     // Dynamic Routing to Physical Pins: each scope pin selects one slot of
     // its own table via a 5-bit field of debug_tp_mux_out (DEBUG module).
     assign tp[5] = tp5_signals[ debug_tp_mux_out[4:0]   ];
     assign tp[6] = tp6_signals[ debug_tp_mux_out[9:5]   ];
     assign tp[7] = tp7_signals[ debug_tp_mux_out[14:10] ];
-    assign tp[8] = tick_1khz;
+    assign tp[8] = (debug_tp8_mux_out == 5'd0) ? tick_1khz
+                                               : tp8_signals[debug_tp8_mux_out];
 	
 endmodule
