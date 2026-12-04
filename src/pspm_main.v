@@ -125,12 +125,14 @@ module pspm_main (
     wire clk; 
     wire rst; 
     wire tick_1khz;
+    wire tick_100hz;
 
     system_clk_rst u_sys_clk_rst (
         .ext_clk_60  (clk_60mHz),
         .clk_100     (clk),
         .rst_sync    (rst),
-        .tick_1khz   (tick_1khz)
+        .tick_1khz   (tick_1khz),
+        .tick_100hz  (tick_100hz)
     );
 
     // =========================================================================
@@ -346,7 +348,7 @@ module pspm_main (
     wire irq_adc_data_ready_uon23;
     
     wire [2:0] hardware_irq_bus = {
-        tick_1khz,                  // IRQ [2]: 1 kHz System Heartbeat (1-clk strobe)
+        tick_100hz,                 // IRQ [2]: 100 Hz System Heartbeat (1-clk strobe)
         irq_freq_err,               // IRQ [1]: Frequency Watchdog Error
         irq_adc_data_ready_uon23             // IRQ [0]: ADC Block Data Ready (UON23)
     };
@@ -616,7 +618,7 @@ module pspm_main (
     assign tp7_signals[1]  = !fpga_2_stm32_interrupt_N; // IRQ line, active-high view
     assign tp7_signals[2]  = hardware_irq_bus[0];  // IC line 0 source: ADC data ready
     assign tp7_signals[3]  = hardware_irq_bus[1];  // IC line 1 source: freq watchdog
-    assign tp7_signals[4]  = hardware_irq_bus[2];  // IC line 2 source: 1 kHz tick
+    assign tp7_signals[4]  = hardware_irq_bus[2];  // IC line 2 source: 100 Hz tick
     assign tp7_signals[5]  = st_err_12;
     assign tp7_signals[6]  = st_err_23;
     assign tp7_signals[7]  = st_adc_err;

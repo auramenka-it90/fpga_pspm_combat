@@ -9,7 +9,7 @@
 //  - Frequency Synthesis: 60.000 MHz (In) -> 100.000 MHz (Out) via DCM_SP.
 //  - Startup Safety: Integrated 16-cycle Power-On Reset pulse for DCM.
 //  - System Reset: 8-stage Asynchronous Assert Synchronous Deassert (AASD).
-//  - Timebase: 1 kHz single-cycle heartbeat tick generator.
+//  - Timebase: 1 kHz and 100 Hz single-cycle heartbeat tick generators.
 //
 //  Target Silicon: Xilinx Spartan-6 (XC6SLX...)
 //  Toolchain:      ISE 14.7 / XST
@@ -20,7 +20,8 @@ module system_clk_rst (
     input  wire  ext_clk_60,      // Primary External Oscillator Input (60 MHz)
     output wire  clk_100,         // Internal Global System Clock (100 MHz)
     output wire  rst_sync,        // Master Synchronous System Reset (Active High)
-    output reg   tick_1khz        // 1 kHz Single-Cycle System Heartbeat Strobe
+    output reg   tick_1khz,       // 1 kHz Single-Cycle Heartbeat Strobe (TP8)
+    output reg   tick_100hz       // 100 Hz Single-Cycle Heartbeat Strobe (IC)
 );
 
     // =========================================================================
@@ -124,12 +125,12 @@ module system_clk_rst (
     assign rst_sync = sync_reg[7];
 
     // =========================================================================
-    // 1 kHz SYSTEM HEARTBEAT TICK GENERATOR
+    // 1 kHz HEARTBEAT TICK GENERATOR (TP8 test point output)
     // Period: 100,000 cycles of 100 MHz = 1.000 ms (1 kHz)
     // =========================================================================
     localparam CNT_LIMIT = `_D_DIV_1kHz_; // 99999 ticks (from define.v)
-    localparam CNT_WIDTH = f_clog2(CNT_LIMIT); 
-    
+    localparam CNT_WIDTH = f_clog2(CNT_LIMIT);
+
     reg [CNT_WIDTH-1:0] tick_cnt;
 
     always @(posedge clk_100) begin
@@ -143,6 +144,30 @@ module system_clk_rst (
             end else begin
                 tick_cnt  <= tick_cnt + 1'b1;
                 tick_1khz <= 1'b0;
+            end
+        end
+    end
+
+    // =========================================================================
+    // 100 Hz SYSTEM HEARTBEAT TICK GENERATOR
+    // Period: 1,000,000 cycles of 100 MHz = 10.000 ms (100 Hz)
+    // =========================================================================
+    localparam CNT100_LIMIT = `_D_DIV_100Hz_; // 999999 ticks (from define.v)
+    localparam CNT100_WIDTH = f_clog2(CNT100_LIMIT);
+
+    reg [CNT100_WIDTH-1:0] tick100_cnt;
+
+    always @(posedge clk_100) begin
+        if (rst_sync) begin
+            tick100_cnt <= {CNT100_WIDTH{1'b0}};
+            tick_100hz  <= 1'b0;
+        end else begin
+            if (tick100_cnt >= CNT100_LIMIT) begin
+                tick100_cnt <= {CNT100_WIDTH{1'b0}};
+                tick_100hz  <= 1'b1;       // Single clock cycle strobe
+            end else begin
+                tick100_cnt <= tick100_cnt + 1'b1;
+                tick_100hz  <= 1'b0;
             end
         end
     end
