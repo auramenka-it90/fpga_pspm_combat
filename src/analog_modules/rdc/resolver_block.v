@@ -17,7 +17,7 @@
 //                          SPI CPU REGISTER ADDRESS MAP
 // =============================================================================
 // 0x00 | REG_CTRL          | [WO] B15=1: pure ACK (clears flags, ignores rest)
-//                            | [WO] B15=0: B14=IRQ_EN, B[7:0]=SEL_MATRIX (default 8'hE4)
+//                          | [WO] B15=0: B14=IRQ_EN, B[7:0]=SEL_MATRIX (default 8'hE4)
 // 0x01 | REG_STATUS        | [RO] B3: ADC_WATCHDOG_ERR (sticky, cleared by ack), B2: ADC_BUSY, B1: OVERRUN_ERR, B0: DATA_VALID
 // 0x02 | REG_SAMPLES_CNT   | [RO] 16-bit Sample Count per 400Hz cycle (~250 samples)
 // 0x03 | REG_SIN_ROLL_L    | [RO] 32-bit Integrated Sine Roll (Low Word)
@@ -75,8 +75,7 @@ module resolver_block #(
 );
 
     wire rst_n = ~rst;
-	
-	
+
     // Suppress unused input bits warning
     (* keep = "TRUE" *) wire unused_cpu_di = |cpu_di[13:8];
 
@@ -141,6 +140,15 @@ module resolver_block #(
     // =========================================================================
     reg [31:0] shadow_sin_roll, shadow_cos_roll, shadow_sin_pitch, shadow_cos_pitch;
     reg [15:0] shadow_cnt_samples;
+
+    // 2-stage synchronizer for asynchronous 'busy' pad: eliminates metastability
+    // and breaks long combinatorial paths from external pin into internal SPI bus.
+    (* ASYNC_REG = "TRUE" *) reg [1:0] busy_sync_reg;
+    always @(posedge clk) begin
+        if (rst) busy_sync_reg <= 2'b00;
+        else     busy_sync_reg <= {busy_sync_reg[0], busy};
+    end
+    wire busy_synced = busy_sync_reg[1];
 
     wire wr_ctrl      = (cpu_addr == P_OFF_CTRL) && cpu_wr;
     wire soft_irq_ack = (wr_ctrl && cpu_di[DATA_WIDTH-1]) || dma_ack; 
@@ -217,7 +225,8 @@ module resolver_block #(
     wire rd_cos_pitch_l = (cpu_addr == P_OFF_COS_PITCH_L) && cpu_rd;
     wire rd_cos_pitch_h = (cpu_addr == P_OFF_COS_PITCH_H) && cpu_rd;
 
-    wire [DATA_WIDTH-1:0] status_reg = { {(DATA_WIDTH-4){1'b0}}, hw_err_sticky, busy, hw_overrun_err, hw_data_valid };
+    // Bit 2 uses 'busy_synced' to ensure safe synchronous readback over SPI bus
+    wire [DATA_WIDTH-1:0] status_reg = { {(DATA_WIDTH-4){1'b0}}, hw_err_sticky, busy_synced, hw_overrun_err, hw_data_valid };
     wire [DATA_WIDTH-1:0] ctrl_reg   = { 1'b0, reg_irq_en, {(DATA_WIDTH-10){1'b0}}, reg_sel };
 
     assign cpu_do = 

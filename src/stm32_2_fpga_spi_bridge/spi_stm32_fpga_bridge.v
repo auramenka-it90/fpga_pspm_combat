@@ -41,11 +41,18 @@ module spi_stm32_fpga_bridge (
             mosi_sync <= {mosi_sync[0],  spi_in};
         end
     end
-
+	
+	/*
     wire sck_rising  = (sck_sync[1:0] == 2'b01);
     wire sck_falling = (sck_sync[1:0] == 2'b10);
     wire nss_active  = ~nss_sync[1];
-
+	*/
+	
+	wire sck_rising  = (sck_sync[2:1] == 2'b01);
+	wire sck_falling = (sck_sync[2:1] == 2'b10);
+	wire nss_active  = ~nss_sync[2];   
+	
+	
     assign busy = nss_active;
 
     // --- Main SPI State Machine ---

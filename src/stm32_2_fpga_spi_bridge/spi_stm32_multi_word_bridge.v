@@ -53,7 +53,8 @@ module spi_stm32_multi_word_bridge #(
             mosi_sync <= {mosi_sync[0],  spi_in};
         end
     end
-
+	
+	/*
     wire sck_rising  = (sck_sync[1:0] == 2'b01);
     wire sck_falling = (sck_sync[1:0] == 2'b10);
     
@@ -61,7 +62,15 @@ module spi_stm32_multi_word_bridge #(
     wire nss_falling = (nss_sync[1:0] == 2'b10); // Start of DMA transaction
     wire nss_rising  = (nss_sync[1:0] == 2'b01); // End of DMA transaction
 
-    assign busy = nss_active;
+	*/
+	wire sck_rising  = (sck_sync[2:1] == 2'b01);
+	wire sck_falling = (sck_sync[2:1] == 2'b10);
+
+	wire nss_active  = ~nss_sync[2];
+	wire nss_falling = (nss_sync[2:1] == 2'b10); // Start of DMA transaction
+     wire nss_rising  = (nss_sync[2:1] == 2'b01); // End of DMA transaction	   	
+
+     assign busy = nss_active;
 
     // =========================================================================
     // 2. STATE REGISTERS

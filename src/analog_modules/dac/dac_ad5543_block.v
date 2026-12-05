@@ -21,7 +21,7 @@ module dac_ad5543_block #(
     input  wire [15:0]          cpu_di,
     input  wire                 cpu_wr,
     input  wire                 cpu_rd,
-    output reg  [15:0]          cpu_do,
+    output wire [15:0]          cpu_do, // Zero-latency combinatorial read bus
     
     // --- Hardware Auto Mode Inputs ---
     // 10x 16-bit words (DAC1 = [15:0], ..., DAC10 = [159:144])
@@ -203,28 +203,20 @@ module dac_ad5543_block #(
 
     // =========================================================================
     // REGISTER READ LOGIC (FPGA -> STM32)
+    // Zero-latency combinatorial bus: guarantees read data is valid on 'cpu_do'
+    // in the exact clock cycle when 'cpu_rd' strobe is asserted by the SPI bridge.
     // =========================================================================
-    always @(posedge clk) begin
-        if (rst) begin
-            cpu_do <= 16'd0;
-        end else if (cpu_rd) begin
-            if (cpu_addr >= REG_DAC_DATA_MIN && cpu_addr <= REG_DAC_DATA_MAX) begin
-                cpu_do <= dac_data_mem[cpu_addr[3:0]];
-            end
-            else if (cpu_addr == REG_BIPOLAR_CFG) begin
-                cpu_do <= {6'd0, bipolar_cfg_reg[10:1]};
-            end
-            else if (cpu_addr == REG_STATUS) begin
-                cpu_do <= {14'd0, stm32_req_pending, dac_ready};
-            end
-            else if (cpu_addr == REG_HARD_CTRL) begin
-                cpu_do <= {hard_control_en, 5'd0, hard_dac_sel[10:1]};
-            end
-            else begin
-                cpu_do <= 16'h0000;
-            end
-        end
-    end
+    wire rd_data   = (cpu_addr >= REG_DAC_DATA_MIN && cpu_addr <= REG_DAC_DATA_MAX) && cpu_rd;
+    wire rd_bip    = (cpu_addr == REG_BIPOLAR_CFG) && cpu_rd;
+    wire rd_status = (cpu_addr == REG_STATUS)      && cpu_rd;
+    wire rd_hard   = (cpu_addr == REG_HARD_CTRL)    && cpu_rd;
+
+    assign cpu_do = 
+        rd_data   ? dac_data_mem[cpu_addr[3:0]]                :
+        rd_bip    ? {6'd0, bipolar_cfg_reg[10:1]}              :
+        rd_status ? {14'd0, stm32_req_pending, dac_ready}      :
+        rd_hard   ? {hard_control_en, 5'd0, hard_dac_sel[10:1]} :
+        16'h0000;
 
     // =========================================================================
     // CORE DAC SPI CONTROLLER (Instantiation)

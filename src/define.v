@@ -37,7 +37,7 @@
 // 9 (Resolver) + 22 (ADC: 9 DA21 + 9 DA22 + 4 DA45) + 2 (Comp) = 33 words
 `define     _D_DMA_WORDS_           34          // Read DMA burst (544 bits: 9 res + 22 adc + 2 comp + 1 status)
 `define     _D_DMA_DAC_WORDS_       10          // Write DMA burst for DACs (160 bits)
-`define     _D_IRQ_LINES_           2
+`define     _D_IRQ_LINES_           3
 
 // =============================================================================
 // SIGNAL PROCESSING CONFIGURATION

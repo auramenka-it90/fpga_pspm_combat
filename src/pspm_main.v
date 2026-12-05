@@ -357,7 +357,7 @@ module pspm_main (
 
     interrupt_controller #(
         .ADR_WIDTH (`_D_S_CHIP_ADDR_WIDTH_),
-        .IRQ_LINES (3)              // Exactly 3 active lines!
+        .IRQ_LINES (`_D_IRQ_LINES_)              // Exactly 3 active lines!
     ) u_ic_inst (
         .clk        (clk), 
         .rst        (rst), 
